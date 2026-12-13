@@ -148,13 +148,14 @@ class ConversationRepository:
                 pattern = f"%{term}%"
                 where_clause = """
                     WHERE CAST(c.id AS TEXT) LIKE ?
+                       OR c.title LIKE ? COLLATE NOCASE
                        OR EXISTS (
                            SELECT 1 FROM messages m
                            WHERE m.conversation_id = c.id
                              AND m.content LIKE ? COLLATE NOCASE
                        )
                 """
-                parameters = (pattern, pattern)
+                parameters = (pattern, pattern, pattern)
             else:
                 where_clause = ""
                 parameters = ()
