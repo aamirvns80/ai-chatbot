@@ -24,7 +24,7 @@ def test_chat_engine_initialization():
     assert engine.processor is not None
     assert engine.repository is not None
     assert engine.llm_service is not None
-    assert isinstance(engine.conversation_id, int)
+    assert engine.conversation_id is None
 
 
 # 2. Test greeting message
@@ -306,6 +306,7 @@ def test_get_complete_exchange_messages_handles_empty_list():
 
 def test_checkpoint_advances_only_to_last_complete_exchange():
     engine = create_test_engine()
+    engine.conversation_id = engine.repository.create_conversation()
 
     # Simulate five messages, including an invalid exchange.
     messages = [
@@ -362,7 +363,8 @@ def test_checkpoint_advances_only_to_last_complete_exchange():
 def test_engine_rejects_new_message_when_previous_message_is_pending():
     engine = create_test_engine()
 
-    # Simulate an unanswered user message.
+    # Create a persisted conversation, then simulate an unanswered message.
+    engine.conversation_id = engine.repository.create_conversation()
     engine.repository.add_message(
         engine.conversation_id,
         "user",
@@ -386,6 +388,7 @@ def test_engine_rejects_new_message_when_previous_message_is_pending():
 
 def test_retry_pending_message_saves_assistant_response():
     engine = create_test_engine()
+    engine.conversation_id = engine.repository.create_conversation()
 
     engine.repository.add_message(
         engine.conversation_id,
@@ -419,6 +422,7 @@ def test_retry_pending_message_without_pending_message():
 
 def test_context_messages_keep_only_latest_five_complete_exchanges():
     engine = create_test_engine()
+    engine.conversation_id = engine.repository.create_conversation()
 
     for i in range(6):
         engine.repository.add_message(
