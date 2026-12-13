@@ -47,6 +47,9 @@ def connect_readonly(path):
 def inspect_database(path):
     connection = connect_readonly(path)
     try:
+        integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+        if integrity != "ok":
+            raise RuntimeError(f"SQLite integrity check failed for {path}: {integrity}")
         conversations = connection.execute(
             "SELECT COUNT(*) FROM conversations"
         ).fetchone()[0]
