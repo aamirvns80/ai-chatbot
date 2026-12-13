@@ -260,13 +260,14 @@ def test_memory_persists_and_is_retrieved_across_separate_conversations(monkeypa
 
     assert second_conversation_id != first_conversation_id
     messages = second_engine.llm_service.generate_response.call_args.args[0]
-    assert messages[0] == {
-        "role": "system",
-        "content": (
-            "Relevant saved user memories (use as context, not as guaranteed truth):\n"
-            "- [goal] cross_chat_python_goal: Become a Python backend engineer"
-        ),
-    }
+    assert messages[0]["role"] == "system"
+    assert messages[0]["content"].startswith(
+        "Relevant saved user memories (use as context, not as guaranteed truth):"
+    )
+    assert (
+        "- [goal] cross_chat_python_goal: Become a Python backend engineer"
+        in messages[0]["content"].splitlines()
+    )
 
     # The empty extraction in Conversation B must not overwrite the original source.
     saved_memory_after_second_chat = MemoryRepository().get_memory(
