@@ -127,6 +127,30 @@ The project test run recorded during development completed with **62 passed** in
 
 ## High-Level Architecture
 
+The following diagram shows the main request and persistence paths.
+
+```mermaid
+flowchart TD
+    U[User] --> UI[Streamlit UI<br/>app.py]
+    UI --> CE[ChatEngine<br/>chatbot/engine.py]
+
+    CE --> IP[InputProcessor<br/>chatbot/processor.py]
+    CE --> LS[LLMService<br/>chatbot/llm_service.py]
+    LS --> G[Groq API<br/>response and summary generation]
+
+    CE --> CR[ConversationRepository<br/>chatbot/conversation_repository.py]
+    CR --> DB[(SQLite Database<br/>chatbot/database.py)]
+
+    DB --> CR
+    CR --> CE
+    G --> LS
+    LS --> CE
+    CE --> UI
+    UI --> U
+```
+
+### Main components
+
 1. **Streamlit UI (`app.py`)** receives user input and displays conversation messages.
 2. **Chat engine (`chatbot/engine.py`)** coordinates input processing, conversation context, LLM calls, and persistence.
 3. **Input processor (`chatbot/processor.py`)** cleans and prepares text and provides basic NLP utilities.
@@ -134,7 +158,16 @@ The project test run recorded during development completed with **62 passed** in
 5. **Conversation repository (`chatbot/conversation_repository.py`)** reads and writes conversations, messages, summaries, and summary checkpoints.
 6. **SQLite database (`chatbot/database.py`)** provides persistent local storage.
 
-For longer conversations, the application can summarize completed exchanges and save the summary together with the last summarized message ID. Recent messages and the saved summary are then used as context for subsequent LLM requests. If response generation fails after a user message has been stored, the pending message can be retried rather than inserted again.
+### Conversation and summarization flow
+
+1. A user sends a message through the Streamlit interface.
+2. The chat engine processes the input and stores the user message.
+3. The engine retrieves the saved summary and eligible recent conversation messages.
+4. The LLM service sends the context to Groq and receives a response.
+5. The assistant response is stored in SQLite and displayed in the interface.
+6. When enough unsummarized messages accumulate, the LLM service creates an updated summary. The summary and its message checkpoint are saved together so the checkpoint does not advance independently of the summary.
+
+If response generation fails after a user message has been stored, the pending message can be retried rather than inserted again.
 
 ## Configuration and Data
 
@@ -146,7 +179,6 @@ For longer conversations, the application can summarize completed exchanges and 
 ## Current Scope and Limitations
 
 This is an educational and portfolio project demonstrating LLM integration, basic NLP, persistent chat history, summarization, error handling, and automated testing. It is not presented as a production-hardened service. Before production deployment, add appropriate authentication, rate limiting, privacy controls, observability, deployment configuration, and stronger operational safeguards.
-
 
 ## Application Screenshots
 
