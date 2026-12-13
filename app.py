@@ -279,6 +279,21 @@ if "messages" not in st.session_state:
     st.session_state.messages = None
 if "chat_error" not in st.session_state:
     st.session_state.chat_error = None
+if "conversation_search" not in st.session_state:
+    st.session_state.conversation_search = ""
+if "conversation_page" not in st.session_state:
+    st.session_state.conversation_page = 0
+
+
+def reset_conversation_search():
+    """Clear search and return to the first page before widgets are created."""
+    st.session_state.conversation_search = ""
+    st.session_state.conversation_page = 0
+
+
+def reset_conversation_page():
+    """Return to the first page whenever the search query changes."""
+    st.session_state.conversation_page = 0
 
 
 # --------------------------------------------------
@@ -310,16 +325,12 @@ with st.sidebar:
 
     st.markdown('<div class="sidebar-label">Find a conversation</div>', unsafe_allow_html=True)
 
-    if "conversation_search" not in st.session_state:
-        st.session_state.conversation_search = ""
-    if "conversation_page" not in st.session_state:
-        st.session_state.conversation_page = 0
-
     search_term = st.text_input(
         "Search by chat ID or message text",
         key="conversation_search",
         placeholder="Search conversations...",
         label_visibility="collapsed",
+        on_change=reset_conversation_page,
     )
 
     PAGE_SIZE = 10
@@ -383,10 +394,11 @@ with st.sidebar:
                 st.session_state.conversation_page += 1
                 st.rerun()
 
-    if st.button("Back to latest chats", use_container_width=True):
-        st.session_state.conversation_search = ""
-        st.session_state.conversation_page = 0
-        st.rerun()
+    st.button(
+        "Back to latest chats",
+        use_container_width=True,
+        on_click=reset_conversation_search,
+    )
 
     st.markdown(
         """
