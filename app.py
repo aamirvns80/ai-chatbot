@@ -552,8 +552,22 @@ with action_col:
         st.rerun()
 
 if st.session_state.messages:
+    current_conversation = repository.get_conversation(
+        st.session_state.conversation_id
+    )
+    conversation_title = (
+        current_conversation["title"]
+        or f"Conversation #{st.session_state.conversation_id}"
+    )
+    safe_title = (
+        conversation_title.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&#x27;")
+    )
     st.markdown(
-        f'<div class="chat-heading">Conversation #{st.session_state.conversation_id}</div>'
+        f'<div class="chat-heading">{safe_title}</div>'
         '<div class="chat-subheading">Your saved conversation</div>',
         unsafe_allow_html=True,
     )
