@@ -338,6 +338,13 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
+    st.page_link(
+        "pages/2_Manage_Memories.py",
+        label="Manage memories",
+        icon=":material/psychology:",
+        use_container_width=True,
+    )
+
     if st.button("＋  Start a new chat", type="primary", use_container_width=True):
         st.session_state.conversation_id = None
         st.session_state.chat_engine = None
