@@ -17,6 +17,7 @@ def create_tables():
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS conversations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL DEFAULT '',
                 summary TEXT NOT NULL DEFAULT '',
                 last_summarized_message_id INTEGER NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -26,6 +27,12 @@ def create_tables():
         # Check existing conversation columns.
         cursor.execute("PRAGMA table_info(conversations)")
         columns = [column[1] for column in cursor.fetchall()]
+
+        if "title" not in columns:
+            cursor.execute("""
+                ALTER TABLE conversations
+                ADD COLUMN title TEXT NOT NULL DEFAULT ''
+            """)
 
         # Add summary column if missing.
         if "summary" not in columns:
