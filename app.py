@@ -308,17 +308,35 @@ with st.sidebar:
         st.session_state.chat_error = None
         st.rerun()
 
-    st.markdown('<div class="sidebar-label">Recent conversations</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sidebar-label">Find a conversation</div>', unsafe_allow_html=True)
 
-    conversations = repository.get_all_conversations()
-    recent_conversations = conversations[:MAX_VISIBLE_CONVERSATIONS]
+    if "conversation_search" not in st.session_state:
+        st.session_state.conversation_search = ""
+    if "conversation_page" not in st.session_state:
+        st.session_state.conversation_page = 0
 
-    st.caption(
-        f"Showing {len(recent_conversations)} of {len(conversations)} conversations"
+    search_term = st.text_input(
+        "Search by chat ID or message text",
+        key="conversation_search",
+        placeholder="Search conversations...",
+        label_visibility="collapsed",
     )
 
-    if recent_conversations:
-        for conversation in recent_conversations:
+    PAGE_SIZE = 10
+    conversations, total_matches = repository.search_conversations(
+        search_term=search_term,
+        limit=PAGE_SIZE,
+        offset=st.session_state.conversation_page * PAGE_SIZE,
+    )
+    total_pages = max(1, (total_matches + PAGE_SIZE - 1) // PAGE_SIZE)
+
+    st.caption(
+        f"{total_matches} matching conversation(s) · "
+        f"Page {st.session_state.conversation_page + 1} of {total_pages}"
+    )
+
+    if conversations:
+        for conversation in conversations:
             conversation_id = conversation["id"]
             is_active = conversation_id == st.session_state.conversation_id
             label = (
@@ -338,13 +356,37 @@ with st.sidebar:
                 st.session_state.chat_error = None
                 st.rerun()
     else:
-        st.caption("Your chats will appear here.")
+        st.caption("No conversations match your search.")
 
-    if len(conversations) > MAX_VISIBLE_CONVERSATIONS:
-        st.caption(
-            f"{len(conversations) - MAX_VISIBLE_CONVERSATIONS} older conversations "
-            "are safely stored in your database but hidden from this quick list."
-        )
+    if total_pages > 1:
+        previous_col, page_col, next_col = st.columns([1, 1, 1])
+        with previous_col:
+            if st.button(
+                "←",
+                key="previous_conversation_page",
+                disabled=st.session_state.conversation_page == 0,
+                use_container_width=True,
+            ):
+                st.session_state.conversation_page -= 1
+                st.rerun()
+        with page_col:
+            st.caption(
+                f"{st.session_state.conversation_page + 1}/{total_pages}"
+            )
+        with next_col:
+            if st.button(
+                "→",
+                key="next_conversation_page",
+                disabled=st.session_state.conversation_page >= total_pages - 1,
+                use_container_width=True,
+            ):
+                st.session_state.conversation_page += 1
+                st.rerun()
+
+    if st.button("Back to latest chats", use_container_width=True):
+        st.session_state.conversation_search = ""
+        st.session_state.conversation_page = 0
+        st.rerun()
 
     st.markdown(
         """
