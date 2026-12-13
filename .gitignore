@@ -30,3 +30,6 @@ htmlcov/
 # Local AI agent configuration
 .agents/
 .claude/
+
+# Local backups and audit exports
+backups/
