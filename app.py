@@ -751,6 +751,9 @@ if user_input:
         st.rerun()
 
     except Exception as error:
+        st.session_state.conversation_id = (
+            st.session_state.chat_engine.conversation_id
+        )
         st.session_state.messages = repository.get_messages(
             st.session_state.conversation_id
         )
