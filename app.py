@@ -712,6 +712,9 @@ if pending_message is not None:
         with st.spinner("Generating your response..."):
             try:
                 st.session_state.chat_engine.retry_pending_message()
+                st.session_state.conversation_id = (
+                    st.session_state.chat_engine.conversation_id
+                )
                 st.session_state.messages = repository.get_messages(
                     st.session_state.conversation_id
                 )
@@ -739,6 +742,9 @@ if user_input:
         with st.spinner("Nova is thinking..."):
             st.session_state.chat_engine.process_message(user_input)
 
+        st.session_state.conversation_id = (
+            st.session_state.chat_engine.conversation_id
+        )
         st.session_state.messages = repository.get_messages(
             st.session_state.conversation_id
         )
