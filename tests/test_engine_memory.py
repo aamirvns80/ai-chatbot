@@ -71,3 +71,147 @@ def test_memory_retrieval_failure_does_not_block_chat_response():
 
     assert response == "Test AI response"
     engine.llm_service.generate_response.assert_called_once()
+
+
+
+def test_process_message_extracts_and_saves_high_confidence_user_facts(monkeypatch):
+    from types import SimpleNamespace
+    import chatbot.engine as engine_module
+
+    extractor = Mock()
+    extractor.extract.return_value = SimpleNamespace(
+        memories=[
+            SimpleNamespace(
+                memory_key="career_goal",
+                memory_value="Become a Python backend developer",
+                category="goal",
+                confidence=0.95,
+            ),
+            SimpleNamespace(
+                memory_key="possible_preference",
+                memory_value="Prefers dark mode",
+                category="preference",
+                confidence=0.65,
+            ),
+        ]
+    )
+    memory_repository = Mock()
+    monkeypatch.setattr(
+        engine_module, "MemoryExtractor", Mock(return_value=extractor)
+    )
+    monkeypatch.setattr(
+        engine_module, "MemoryRepository", Mock(return_value=memory_repository)
+    )
+
+    engine = create_test_engine()
+    response = engine.process_message("I want to become a Python backend developer.")
+
+    assert response == "Test AI response"
+    extractor.extract.assert_called_once_with([
+        {
+            "role": "user",
+            "content": "i want to become a python backend developer.",
+        },
+        {"role": "assistant", "content": "Test AI response"},
+    ])
+    memory_repository.save_memory.assert_called_once_with(
+        memory_key="career_goal",
+        memory_value="Become a Python backend developer",
+        category="goal",
+        source_conversation_id=engine.conversation_id,
+        confidence=0.95,
+    )
+
+
+def test_memory_extraction_happens_after_assistant_response_is_saved(monkeypatch):
+    from types import SimpleNamespace
+    import chatbot.engine as engine_module
+
+    engine = create_test_engine()
+    observed = {}
+
+    class FakeExtractor:
+        def extract(self, messages):
+            observed["history"] = engine.repository.get_messages(
+                engine.conversation_id
+            )
+            return SimpleNamespace(memories=[])
+
+    monkeypatch.setattr(engine_module, "MemoryExtractor", FakeExtractor)
+
+    engine.process_message("I am learning Python.")
+
+    assert observed["history"] == [
+        {"role": "user", "content": "i am learning python."},
+        {"role": "assistant", "content": "Test AI response"},
+    ]
+
+
+def test_memory_extraction_failure_does_not_block_chat_response(monkeypatch):
+    import chatbot.engine as engine_module
+
+    extractor = Mock()
+    extractor.extract.side_effect = RuntimeError("Groq unavailable")
+    monkeypatch.setattr(
+        engine_module, "MemoryExtractor", Mock(return_value=extractor)
+    )
+
+    engine = create_test_engine()
+
+    assert engine.process_message("I am learning Python.") == "Test AI response"
+    engine.llm_service.generate_response.assert_called_once()
+
+
+def test_memory_save_failure_does_not_block_chat_response(monkeypatch):
+    from types import SimpleNamespace
+    import chatbot.engine as engine_module
+
+    extractor = Mock()
+    extractor.extract.return_value = SimpleNamespace(
+        memories=[
+            SimpleNamespace(
+                memory_key="learning_goal",
+                memory_value="Learn Python",
+                category="goal",
+                confidence=0.95,
+            )
+        ]
+    )
+    memory_repository = Mock()
+    memory_repository.save_memory.side_effect = RuntimeError("SQLite unavailable")
+    monkeypatch.setattr(
+        engine_module, "MemoryExtractor", Mock(return_value=extractor)
+    )
+    monkeypatch.setattr(
+        engine_module, "MemoryRepository", Mock(return_value=memory_repository)
+    )
+
+    engine = create_test_engine()
+
+    assert engine.process_message("I want to learn Python.") == "Test AI response"
+    engine.llm_service.generate_response.assert_called_once()
+
+
+def test_retry_pending_message_also_extracts_completed_exchange(monkeypatch):
+    from types import SimpleNamespace
+    import chatbot.engine as engine_module
+
+    extractor = Mock()
+    extractor.extract.return_value = SimpleNamespace(memories=[]
+    )
+    monkeypatch.setattr(
+        engine_module, "MemoryExtractor", Mock(return_value=extractor)
+    )
+
+    engine = create_test_engine()
+    engine.conversation_id = engine.repository.create_conversation()
+    engine.repository.add_message(
+        engine.conversation_id, "user", "I am learning FastAPI"
+    )
+
+    engine.retry_pending_message()
+
+    extractor.extract.assert_called_once_with([
+        {"role": "user", "content": "I am learning FastAPI"},
+        {"role": "assistant", "content": "Test AI response"},
+    ])
