@@ -214,9 +214,13 @@ def test_process_message_includes_previous_history():
 def test_resume_existing_conversation():
     first_engine = create_test_engine()
 
-    conversation_id = first_engine.conversation_id
+    # The conversation ID is assigned when the first valid message is sent.
+    assert first_engine.conversation_id is None
 
     first_engine.process_message("My name is Aamir")
+    conversation_id = first_engine.conversation_id
+
+    assert isinstance(conversation_id, int)
 
     second_engine = create_test_engine(
         conversation_id=conversation_id
