@@ -1,7 +1,11 @@
-from chatbot.database import get_connection
+from chatbot.database import create_tables, get_connection
 
 
 class ConversationRepository:
+    def __init__(self) -> None:
+        # Ensure schema migrations are applied before any repository query.
+        create_tables()
+
     @staticmethod
     def _make_title(content: str, max_length: int = 48) -> str:
         """Create a readable title from the first user message."""
