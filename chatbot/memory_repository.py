@@ -92,3 +92,47 @@ class MemoryRepository:
             return dict(zip(columns, row))
         finally:
             connection.close()
+
+    def get_all_memories(self, category: str | None = None) -> list[dict]:
+        """Return all memories, optionally filtered by category."""
+        connection = get_connection()
+        try:
+            if category is not None:
+                cursor = connection.execute(
+                    """
+                    SELECT
+                        id,
+                        memory_key,
+                        memory_value,
+                        category,
+                        source_conversation_id,
+                        confidence,
+                        created_at,
+                        updated_at
+                    FROM user_memories
+                    WHERE category = ?
+                    ORDER BY id ASC
+                    """,
+                    (category,),
+                )
+            else:
+                cursor = connection.execute(
+                    """
+                    SELECT
+                        id,
+                        memory_key,
+                        memory_value,
+                        category,
+                        source_conversation_id,
+                        confidence,
+                        created_at,
+                        updated_at
+                    FROM user_memories
+                    ORDER BY id ASC
+                    """
+                )
+
+            columns = [column[0] for column in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+        finally:
+            connection.close()
