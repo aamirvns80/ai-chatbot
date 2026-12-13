@@ -2,6 +2,8 @@ import logging
 
 from chatbot.conversation_repository import ConversationRepository
 from chatbot.llm_service import LLMService
+from chatbot.memory_extractor import MemoryExtractor
+from chatbot.memory_repository import MemoryRepository
 from chatbot.memory_retriever import MemoryRetriever
 from chatbot.processor import InputProcessor
 
@@ -12,6 +14,7 @@ logger = logging.getLogger(__name__)
 class ChatEngine:
 
     MAX_CONTEXT_EXCHANGES = 5
+    MIN_MEMORY_CONFIDENCE = 0.80
 
     def __init__(self, conversation_id=None):
         self.processor = InputProcessor()
@@ -106,6 +109,58 @@ class ChatEngine:
 
         return [memory_context, *messages]
 
+
+    def _extract_and_save_memories(
+        self, user_message: str, assistant_response: str
+    ) -> None:
+        """Best-effort extraction from one completed exchange."""
+        exchange = [
+            {"role": "user", "content": user_message},
+            {"role": "assistant", "content": assistant_response},
+        ]
+
+        try:
+            extraction = MemoryExtractor().extract(exchange)
+        except Exception:
+            logger.warning(
+                "Memory extraction failed; continuing without saving memories.",
+                exc_info=True,
+            )
+            return
+
+        eligible_memories = [
+            memory
+            for memory in extraction.memories
+            if memory.confidence >= self.MIN_MEMORY_CONFIDENCE
+        ]
+        if not eligible_memories:
+            return
+
+        try:
+            memory_repository = MemoryRepository()
+        except Exception:
+            logger.warning(
+                "Memory repository initialization failed; memories were not saved.",
+                exc_info=True,
+            )
+            return
+
+        for memory in eligible_memories:
+            try:
+                memory_repository.save_memory(
+                    memory_key=memory.memory_key,
+                    memory_value=memory.memory_value,
+                    category=memory.category,
+                    source_conversation_id=self.conversation_id,
+                    confidence=memory.confidence,
+                )
+            except Exception:
+                logger.warning(
+                    "Failed to save extracted memory '%s'.",
+                    memory.memory_key,
+                    exc_info=True,
+                )
+
     def retry_pending_message(self) -> str:
         pending_message = self.repository.get_pending_user_message(
             self.conversation_id
@@ -129,6 +184,11 @@ class ChatEngine:
         self.repository.add_message(
             self.conversation_id,
             "assistant",
+            response,
+        )
+
+        self._extract_and_save_memories(
+            pending_message["content"],
             response,
         )
 
@@ -171,6 +231,8 @@ class ChatEngine:
             "assistant",
             response,
         )
+
+        self._extract_and_save_memories(cleaned_text, response)
 
         unsummarized_messages = (
             self.repository.get_unsummarized_messages(self.conversation_id)
