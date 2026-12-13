@@ -372,10 +372,11 @@ with st.sidebar:
         for conversation in conversations:
             conversation_id = conversation["id"]
             is_active = conversation_id == st.session_state.conversation_id
+            title = conversation.get("title") or f"Chat {conversation_id}"
             label = (
-                f"●  Chat {conversation_id}  ·  Active"
+                f"●  {title}"
                 if is_active
-                else f"◦  Chat {conversation_id}"
+                else f"◦  {title}"
             )
 
             if st.button(
@@ -414,6 +415,80 @@ with st.sidebar:
                 use_container_width=True,
             ):
                 st.session_state.conversation_page += 1
+                st.rerun()
+
+    if st.session_state.conversation_id is not None:
+        st.markdown('<div class="sidebar-label">Manage current chat</div>', unsafe_allow_html=True)
+        with st.expander("Rename conversation"):
+            current_title = repository.get_conversation(
+                st.session_state.conversation_id
+            )["title"]
+            with st.form("rename_conversation_form"):
+                new_title = st.text_input(
+                    "Conversation title",
+                    value=current_title,
+                    max_chars=80,
+                )
+                rename_submitted = st.form_submit_button("Save title")
+            if rename_submitted:
+                try:
+                    repository.rename_conversation(
+                        st.session_state.conversation_id, new_title
+                    )
+                    st.success("Conversation renamed.")
+                    st.rerun()
+                except ValueError as error:
+                    st.error(str(error))
+
+        with st.expander("Export conversation"):
+            export_messages = repository.get_messages(
+                st.session_state.conversation_id
+            )
+            export_title = repository.get_conversation(
+                st.session_state.conversation_id
+            )["title"] or f"Chat {st.session_state.conversation_id}"
+            markdown_export = f"# {export_title}\\n\\n"
+            for item in export_messages:
+                speaker = "You" if item["role"] == "user" else "Nova AI"
+                markdown_export += f"## {speaker}\\n\\n{item['content']}\\n\\n"
+            st.download_button(
+                "Download as Markdown",
+                data=markdown_export,
+                file_name=f"nova-chat-{st.session_state.conversation_id}.md",
+                mime="text/markdown",
+                use_container_width=True,
+            )
+            plain_export = "\\n\\n".join(
+                f"{'You' if item['role'] == 'user' else 'Nova AI'}: {item['content']}"
+                for item in export_messages
+            )
+            st.download_button(
+                "Download as TXT",
+                data=plain_export,
+                file_name=f"nova-chat-{st.session_state.conversation_id}.txt",
+                mime="text/plain",
+                use_container_width=True,
+            )
+
+        with st.expander("Delete conversation"):
+            st.warning("This permanently deletes the conversation and all its messages.")
+            confirm_delete = st.checkbox(
+                "I understand this cannot be undone",
+                key=f"confirm_delete_{st.session_state.conversation_id}",
+            )
+            if st.button(
+                "Delete this conversation",
+                type="primary",
+                disabled=not confirm_delete,
+                key=f"delete_conversation_{st.session_state.conversation_id}",
+            ):
+                deleted_id = st.session_state.conversation_id
+                repository.delete_conversation(deleted_id)
+                st.session_state.conversation_id = None
+                st.session_state.chat_engine = None
+                st.session_state.messages = None
+                st.session_state.chat_error = None
+                st.success(f"Conversation {deleted_id} deleted.")
                 st.rerun()
 
     st.button(
