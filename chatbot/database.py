@@ -1,9 +1,13 @@
 
+import os
 import sqlite3
 
 
 def get_connection():
-    connection = sqlite3.connect("chatbot.db")
+    # The application defaults to chatbot.db. Tests can inject an isolated
+    # database path through CHATBOT_DB_PATH without touching user data.
+    database_path = os.environ.get("CHATBOT_DB_PATH", "chatbot.db")
+    connection = sqlite3.connect(database_path)
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
 
