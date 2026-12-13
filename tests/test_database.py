@@ -1,5 +1,7 @@
 import sqlite3
 
+import pytest
+
 from chatbot.database import create_tables, get_connection
 
 
