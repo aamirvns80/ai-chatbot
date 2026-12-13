@@ -1,274 +1,508 @@
-
 import streamlit as st
 
 from chatbot.conversation_repository import ConversationRepository
 from chatbot.engine import ChatEngine
 
 
-# ==========================================
-# 1. PAGE CONFIGURATION
-# ==========================================
+# --------------------------------------------------
+# Page configuration
+# --------------------------------------------------
 
 st.set_page_config(
-    page_title="AI Chatbot",
-    page_icon="🤖",
-    layout="centered"
+    page_title="Nova AI | Assistant",
+    page_icon="✨",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
+# --------------------------------------------------
+# Visual theme
+# --------------------------------------------------
 
-# ==========================================
-# 2. APPLICATION HEADER
-# ==========================================
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
-st.title("🤖 AI Chatbot")
-st.caption("Powered by Python, Groq and Streamlit")
+    :root {
+        --ink: #e9edf7;
+        --muted: #9aa6bd;
+        --panel: #111827;
+        --panel-2: #172236;
+        --line: rgba(148, 163, 184, .16);
+        --accent: #8b9cff;
+        --accent-2: #62d6c5;
+    }
 
+    html, body, [class*="css"] {
+        font-family: 'DM Sans', sans-serif;
+    }
 
-# ==========================================
-# 3. INITIALIZE REPOSITORY
-# ==========================================
+    .stApp {
+        background:
+            radial-gradient(ellipse at 12% 0%, rgba(90, 111, 210, .16), transparent 34%),
+            radial-gradient(ellipse at 90% 10%, rgba(62, 191, 173, .09), transparent 28%),
+            #0b1020;
+        color: var(--ink);
+    }
+
+    [data-testid="stHeader"] {
+        background: rgba(11, 16, 32, .72);
+    }
+
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #111a2c 0%, #0d1424 100%);
+        border-right: 1px solid var(--line);
+    }
+
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+        color: var(--muted);
+    }
+
+    .block-container {
+        max-width: 1050px;
+        padding-top: 2rem;
+        padding-bottom: 7rem;
+    }
+
+    h1, h2, h3 {
+        font-family: 'Space Grotesk', sans-serif !important;
+        letter-spacing: -.035em;
+        color: var(--ink);
+    }
+
+    .brand-kicker {
+        color: var(--accent-2);
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .18em;
+        text-transform: uppercase;
+        margin-bottom: .35rem;
+    }
+
+    .hero-title {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: clamp(2rem, 4vw, 3.25rem);
+        font-weight: 700;
+        line-height: 1.08;
+        letter-spacing: -.055em;
+        color: #f3f6ff;
+        margin: 0;
+    }
+
+    .hero-copy {
+        color: #aab5ca;
+        font-size: 1rem;
+        line-height: 1.65;
+        max-width: 650px;
+        margin-top: .8rem;
+    }
+
+    .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: .85rem 1.1rem;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(17, 27, 46, .72);
+        margin-bottom: 2.2rem;
+    }
+
+    .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: .7rem;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #f3f6ff;
+    }
+
+    .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+        background: linear-gradient(135deg, #7c8fff, #54cdbc);
+        color: #0b1020;
+        font-size: 1.1rem;
+    }
+
+    .online-pill {
+        color: #8ce5d5;
+        border: 1px solid rgba(98, 214, 197, .25);
+        background: rgba(98, 214, 197, .08);
+        border-radius: 999px;
+        padding: .35rem .7rem;
+        font-size: .75rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .welcome-card {
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 1.5rem;
+        background: linear-gradient(145deg, rgba(26, 39, 64, .92), rgba(15, 24, 42, .92));
+        box-shadow: 0 18px 55px rgba(0, 0, 0, .18);
+        margin: 1.6rem 0 1.2rem;
+    }
+
+    .welcome-eyebrow {
+        color: var(--accent-2);
+        font-size: .75rem;
+        font-weight: 700;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+    }
+
+    .welcome-heading {
+        font-family: 'Space Grotesk', sans-serif;
+        color: #f3f6ff;
+        font-size: 1.8rem;
+        font-weight: 700;
+        letter-spacing: -.04em;
+        margin: .45rem 0;
+    }
+
+    .welcome-text {
+        color: #aab5ca;
+        line-height: 1.6;
+        margin-bottom: 0;
+    }
+
+    .suggestion {
+        height: 100%;
+        min-height: 105px;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: rgba(20, 31, 51, .8);
+    }
+
+    .suggestion-title {
+        color: #e7ecf8;
+        font-weight: 600;
+        margin-bottom: .35rem;
+    }
+
+    .suggestion-copy {
+        color: #98a6bf;
+        font-size: .86rem;
+        line-height: 1.45;
+    }
+
+    [data-testid="stChatMessage"] {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: rgba(18, 28, 47, .72);
+        padding: 1rem 1.1rem;
+        margin-bottom: .8rem;
+    }
+
+    [data-testid="stChatInput"] {
+        border: 1px solid rgba(139, 156, 255, .35);
+        border-radius: 18px;
+        background: #121d31;
+        box-shadow: 0 10px 35px rgba(0, 0, 0, .22);
+    }
+
+    [data-testid="stChatInput"] textarea {
+        color: #f3f6ff !important;
+    }
+
+    .stButton > button {
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        transition: all .18s ease;
+    }
+
+    .stButton > button[kind="primary"] {
+        background: linear-gradient(110deg, #7e91ff, #5acdbd);
+        color: #0b1020;
+        border: 0;
+        font-weight: 700;
+    }
+
+    .stButton > button:hover {
+        border-color: rgba(139, 156, 255, .6);
+        transform: translateY(-1px);
+    }
+
+    [data-testid="stSidebar"] .stButton > button {
+        text-align: left;
+        background: rgba(255, 255, 255, .035);
+        color: #dce4f5;
+    }
+
+    .sidebar-label {
+        color: #7f8da8;
+        font-size: .7rem;
+        font-weight: 700;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        margin: 1.2rem 0 .55rem;
+    }
+
+    .sidebar-footer {
+        color: #75839c;
+        font-size: .75rem;
+        border-top: 1px solid var(--line);
+        padding-top: 1rem;
+        margin-top: 1.5rem;
+    }
+
+    .stAlert {
+        border-radius: 14px;
+    }
+
+    @media (max-width: 700px) {
+        .block-container { padding: 1rem 1rem 6rem; }
+        .topbar { margin-bottom: 1.4rem; }
+        .hero-copy { font-size: .93rem; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# --------------------------------------------------
+# Initialize repository and session state
+# --------------------------------------------------
 
 repository = ConversationRepository()
 
-
-# ==========================================
-# 4. INITIALIZE SESSION STATE
-# ==========================================
-
 if "conversation_id" not in st.session_state:
     st.session_state.conversation_id = None
-
 if "chat_engine" not in st.session_state:
     st.session_state.chat_engine = None
-
 if "messages" not in st.session_state:
     st.session_state.messages = None
-
 if "chat_error" not in st.session_state:
     st.session_state.chat_error = None
 
 
-# ==========================================
-# 5. SIDEBAR - CONVERSATION MANAGEMENT
-# ==========================================
+# --------------------------------------------------
+# Sidebar: conversation navigation
+# --------------------------------------------------
 
 with st.sidebar:
+    st.markdown(
+        """
+        <div style="padding:.4rem 0 1rem">
+            <div class="brand-lockup">
+                <span class="brand-mark">✦</span>
+                <span>Nova AI</span>
+            </div>
+            <div style="color:#8190aa;font-size:.78rem;margin:.55rem 0 0 2.9rem">
+                Your conversational workspace
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    st.title("💬 Chat History")
-
-    # Create a new conversation.
-    if st.button(
-        "➕ New Chat",
-        use_container_width=True
-    ):
-
+    if st.button("＋  Start a new chat", type="primary", use_container_width=True):
         st.session_state.conversation_id = None
         st.session_state.chat_engine = None
         st.session_state.messages = None
         st.session_state.chat_error = None
-
         st.rerun()
 
-    st.divider()
+    st.markdown('<div class="sidebar-label">Your conversations</div>', unsafe_allow_html=True)
 
-    st.subheader("Previous Conversations")
-
-    # Retrieve conversations from SQLite.
     conversations = repository.get_all_conversations()
 
     if conversations:
-
         for conversation in conversations:
-
             conversation_id = conversation["id"]
-
-            # Highlight active conversation.
-            if conversation_id == st.session_state.conversation_id:
-                button_label = f"🟢 Conversation {conversation_id}"
-            else:
-                button_label = f"Conversation {conversation_id}"
+            is_active = conversation_id == st.session_state.conversation_id
+            label = (
+                f"●  Chat {conversation_id}  ·  Active"
+                if is_active
+                else f"◦  Chat {conversation_id}"
+            )
 
             if st.button(
-                button_label,
+                label,
                 key=f"conversation_{conversation_id}",
-                use_container_width=True
+                use_container_width=True,
             ):
-
                 st.session_state.conversation_id = conversation_id
                 st.session_state.chat_engine = None
                 st.session_state.messages = None
                 st.session_state.chat_error = None
-
                 st.rerun()
-
     else:
-        st.caption("No previous conversations found.")
+        st.caption("Your chats will appear here.")
+
+    st.markdown(
+        """
+        <div class="sidebar-footer">
+            <div style="font-weight:600;color:#aab5ca;margin-bottom:.3rem">AI workspace</div>
+            Powered by Groq · Python · SQLite
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
-# ==========================================
-# 6. INITIALIZE CHAT ENGINE
-# ==========================================
+# --------------------------------------------------
+# Initialize chat engine and load messages
+# --------------------------------------------------
 
 if st.session_state.chat_engine is None:
-
     st.session_state.chat_engine = ChatEngine(
         conversation_id=st.session_state.conversation_id
     )
-
-    # Store generated or selected conversation ID.
     st.session_state.conversation_id = (
         st.session_state.chat_engine.conversation_id
     )
 
-
-# ==========================================
-# 7. LOAD CONVERSATION HISTORY
-# ==========================================
-
 if st.session_state.messages is None:
-
     st.session_state.messages = repository.get_messages(
         st.session_state.conversation_id
     )
 
 
-# ==========================================
-# 8. DISPLAY ACTIVE CONVERSATION ID
-# ==========================================
+# --------------------------------------------------
+# Main header
+# --------------------------------------------------
 
-st.sidebar.divider()
-
-st.sidebar.caption(
-    f"Current Conversation ID: {st.session_state.conversation_id}"
+st.markdown(
+    """
+    <div class="topbar">
+        <div class="brand-lockup">
+            <span class="brand-mark">✦</span>
+            <span>Nova AI <span style="color:#8b9cff">/</span> Assistant</span>
+        </div>
+        <span class="online-pill">● AI service workspace</span>
+    </div>
+    <div class="brand-kicker">A smarter way to think</div>
+    <h1 class="hero-title">What can I help you<br>explore today?</h1>
+    <p class="hero-copy">
+        Ask questions, work through ideas, or explore something new.
+        Your conversations are saved so you can pick up where you left off.
+    </p>
+    """,
+    unsafe_allow_html=True,
 )
 
-
-# ==========================================
-# 9. DISPLAY CHAT HISTORY
-# ==========================================
-
-for message in st.session_state.messages:
-
-    with st.chat_message(message["role"]):
-
-        st.markdown(message["content"])
+st.caption(f"Conversation #{st.session_state.conversation_id}")
 
 
-# ==========================================
-# 10. CHECK FOR PENDING MESSAGE
-# ==========================================
+# --------------------------------------------------
+# Display conversation history or welcome state
+# --------------------------------------------------
+
+if not st.session_state.messages:
+    st.markdown(
+        """
+        <div class="welcome-card">
+            <div class="welcome-eyebrow">Welcome to Nova AI</div>
+            <div class="welcome-heading">A clear answer starts with a good question.</div>
+            <p class="welcome-text">
+                Your AI assistant is ready. Type a message below to begin.
+                Previous conversations remain available in the sidebar.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.markdown(
+            """
+            <div class="suggestion">
+                <div class="suggestion-title">✧ Learn something</div>
+                <div class="suggestion-copy">Break down a difficult concept into simple, practical steps.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with col2:
+        st.markdown(
+            """
+            <div class="suggestion">
+                <div class="suggestion-title">⌘ Build an idea</div>
+                <div class="suggestion-copy">Plan a project, explore solutions, or improve your code.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+else:
+    for message in st.session_state.messages:
+        avatar = "🧑‍💻" if message["role"] == "user" else "✦"
+        with st.chat_message(message["role"], avatar=avatar):
+            st.markdown(message["content"])
+
+
+# --------------------------------------------------
+# Pending message recovery
+# --------------------------------------------------
 
 pending_message = repository.get_pending_user_message(
     st.session_state.conversation_id
 )
 
-
-# ==========================================
-# 11. DISPLAY ERROR MESSAGE
-# ==========================================
-
 if st.session_state.chat_error:
-
     st.error(st.session_state.chat_error)
-
     st.session_state.chat_error = None
 
-
-# ==========================================
-# 12. RETRY PENDING MESSAGE
-# ==========================================
-
 if pending_message is not None:
-
     st.warning(
-        "Your previous message is awaiting an AI response. "
-        "Please retry it before sending a new message."
+        "Your previous message is saved, but the assistant has not replied yet."
     )
+    with st.expander("View pending message", expanded=True):
+        st.write(pending_message["content"])
 
-    st.info(
-        f"Pending message: {pending_message['content']}"
-    )
-
-    if st.button(
-        "🔄 Retry Previous Message",
-        use_container_width=True
-    ):
-
-        with st.spinner("Retrying your previous message..."):
-
+    if st.button("↻  Retry previous message", type="primary", use_container_width=True):
+        with st.spinner("Generating your response..."):
             try:
-
-                assistant_response = (
-                    st.session_state.chat_engine.retry_pending_message()
+                st.session_state.chat_engine.retry_pending_message()
+                st.session_state.messages = repository.get_messages(
+                    st.session_state.conversation_id
                 )
-
-                # Refresh conversation history.
-                st.session_state.messages = (
-                    repository.get_messages(
-                        st.session_state.conversation_id
-                    )
-                )
-
                 st.rerun()
-
             except Exception as error:
-
                 st.session_state.chat_error = (
-                    "Retry failed. Your message is still pending. "
+                    "The retry could not be completed. Your message is still saved. "
                     "Please try again."
                 )
-
                 print(f"Chatbot retry error: {error}")
-
                 st.rerun()
 
 
-# ==========================================
-# 13. CHAT INPUT AND AI RESPONSE
-# ==========================================
+# --------------------------------------------------
+# Chat input and response generation
+# --------------------------------------------------
 
 user_input = st.chat_input(
-    "Ask me anything...",
-    disabled=pending_message is not None
+    "Message Nova AI...",
+    disabled=pending_message is not None,
 )
 
-
 if user_input:
-
     try:
+        with st.spinner("Nova is thinking..."):
+            st.session_state.chat_engine.process_message(user_input)
 
-        # Process the user message.
-        assistant_response = (
-            st.session_state.chat_engine.process_message(
-                user_input
-            )
+        st.session_state.messages = repository.get_messages(
+            st.session_state.conversation_id
         )
-
-        # Refresh conversation history from SQLite.
-        st.session_state.messages = (
-            repository.get_messages(
-                st.session_state.conversation_id
-            )
-        )
-
         st.rerun()
 
     except Exception as error:
-
-        # Refresh history because the user message
-        # may already have been saved in SQLite.
-        st.session_state.messages = (
-            repository.get_messages(
-                st.session_state.conversation_id
-            )
+        st.session_state.messages = repository.get_messages(
+            st.session_state.conversation_id
         )
-
         st.session_state.chat_error = (
-            "Sorry, the AI service could not generate a response. "
+            "The AI service could not generate a response. "
             "Your message has been saved. Use Retry to try again."
         )
-
-        # Print actual error for debugging.
         print(f"Chatbot error: {error}")
-
         st.rerun()
