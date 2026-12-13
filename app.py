@@ -46,9 +46,7 @@ st.markdown(
         color: var(--ink);
     }
 
-    [data-testid="stHeader"] {
-        background: rgba(11, 16, 32, .72);
-    }
+    [data-testid="stHeader"] { background: rgba(11, 16, 32, .72); }
 
     [data-testid="stSidebar"] {
         background: linear-gradient(180deg, #111a2c 0%, #0d1424 100%);
@@ -210,9 +208,7 @@ st.markdown(
         box-shadow: 0 10px 35px rgba(0, 0, 0, .22);
     }
 
-    [data-testid="stChatInput"] textarea {
-        color: #f3f6ff !important;
-    }
+    [data-testid="stChatInput"] textarea { color: #f3f6ff !important; }
 
     .stButton > button {
         border-radius: 12px;
@@ -255,9 +251,7 @@ st.markdown(
         margin-top: 1.5rem;
     }
 
-    .stAlert {
-        border-radius: 14px;
-    }
+    .stAlert { border-radius: 14px; }
 
     @media (max-width: 700px) {
         .block-container { padding: 1rem 1rem 6rem; }
@@ -272,6 +266,8 @@ st.markdown(
 # --------------------------------------------------
 # Initialize repository and session state
 # --------------------------------------------------
+
+MAX_VISIBLE_CONVERSATIONS = 10
 
 repository = ConversationRepository()
 
@@ -312,12 +308,17 @@ with st.sidebar:
         st.session_state.chat_error = None
         st.rerun()
 
-    st.markdown('<div class="sidebar-label">Your conversations</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sidebar-label">Recent conversations</div>', unsafe_allow_html=True)
 
     conversations = repository.get_all_conversations()
+    recent_conversations = conversations[:MAX_VISIBLE_CONVERSATIONS]
 
-    if conversations:
-        for conversation in conversations:
+    st.caption(
+        f"Showing {len(recent_conversations)} of {len(conversations)} conversations"
+    )
+
+    if recent_conversations:
+        for conversation in recent_conversations:
             conversation_id = conversation["id"]
             is_active = conversation_id == st.session_state.conversation_id
             label = (
@@ -338,6 +339,12 @@ with st.sidebar:
                 st.rerun()
     else:
         st.caption("Your chats will appear here.")
+
+    if len(conversations) > MAX_VISIBLE_CONVERSATIONS:
+        st.caption(
+            f"{len(conversations) - MAX_VISIBLE_CONVERSATIONS} older conversations "
+            "are safely stored in your database but hidden from this quick list."
+        )
 
     st.markdown(
         """
