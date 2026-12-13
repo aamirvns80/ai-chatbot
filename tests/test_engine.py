@@ -28,6 +28,25 @@ def test_chat_engine_initialization():
 
 
 # 2. Test greeting message
+def test_conversation_is_created_only_after_first_valid_message():
+    engine = create_test_engine()
+
+    assert engine.conversation_id is None
+
+    with pytest.raises(ValueError):
+        engine.process_message("   ")
+
+    assert engine.conversation_id is None
+
+    engine.process_message("Hello")
+
+    assert isinstance(engine.conversation_id, int)
+    assert engine.repository.get_messages(engine.conversation_id) == [
+        {"role": "user", "content": "hello"},
+        {"role": "assistant", "content": "Test AI response"},
+    ]
+
+
 def test_process_message_greeting():
     engine = create_test_engine()
 
