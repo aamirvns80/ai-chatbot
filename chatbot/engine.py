@@ -13,10 +13,8 @@ class ChatEngine:
         self.llm_service = LLMService()
         self.repository = ConversationRepository()
 
-        if conversation_id is None:
-            self.conversation_id = self.repository.create_conversation()
-        else:
-            self.conversation_id = conversation_id
+        # Defer database creation until the first valid user message.
+        self.conversation_id = conversation_id
             
     
     @staticmethod
@@ -130,10 +128,17 @@ class ChatEngine:
 
     def process_message(self, message: str) -> str:
         
+        # Validate before creating a database record, so blank input never
+        # creates an empty conversation.
+        cleaned_text = self.processor.clean_text(message)
+
+        if self.conversation_id is None:
+            self.conversation_id = self.repository.create_conversation()
+
         # Check whether a previous user message is unanswered.
         pending_message = self.repository.get_pending_user_message(
-        self.conversation_id
-    )
+            self.conversation_id
+        )
 
         if pending_message is not None:
             raise ValueError(
@@ -142,9 +147,7 @@ class ChatEngine:
         )
 
 
-        # 1. Clean and save the user message.
-        cleaned_text = self.processor.clean_text(message)
-
+        # Save the validated user message.
         self.repository.add_message(
             self.conversation_id,
             "user",
