@@ -182,6 +182,9 @@ def test_process_message_passes_history_to_llm():
 def test_process_message_includes_previous_history():
     engine = create_test_engine()
 
+    # This test focuses on conversation history, not persistent memory context.
+    engine.memory_retriever.retrieve = Mock(return_value=[])
+
     captured_messages = []
 
     def fake_generate_response(messages,summary=""):
