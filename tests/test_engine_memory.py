@@ -263,7 +263,7 @@ def test_memory_persists_and_is_retrieved_across_separate_conversations(monkeypa
     assert messages[0] == {
         "role": "system",
         "content": (
-            "Relevant saved user memories (use as context, not as guaranteed truth):\\n"
+            "Relevant saved user memories (use as context, not as guaranteed truth):\n"
             "- [goal] cross_chat_python_goal: Become a Python backend engineer"
         ),
     }
