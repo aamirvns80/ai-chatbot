@@ -215,3 +215,64 @@ def test_retry_pending_message_also_extracts_completed_exchange(monkeypatch):
         {"role": "user", "content": "I am learning FastAPI"},
         {"role": "assistant", "content": "Test AI response"},
     ])
+
+
+
+def test_memory_persists_and_is_retrieved_across_separate_conversations(monkeypatch):
+    from types import SimpleNamespace
+
+    import chatbot.engine as engine_module
+    from chatbot.memory_repository import MemoryRepository
+
+    extractor = Mock()
+    extractor.extract.side_effect = [
+        SimpleNamespace(
+            memories=[
+                SimpleNamespace(
+                    memory_key="cross_chat_python_goal",
+                    memory_value="Become a Python backend engineer",
+                    category="goal",
+                    confidence=0.95,
+                )
+            ]
+        ),
+        SimpleNamespace(memories=[]),
+    ]
+    monkeypatch.setattr(
+        engine_module, "MemoryExtractor", Mock(return_value=extractor)
+    )
+
+    # Conversation A: the user shares a goal, which is extracted into SQLite.
+    first_engine = create_test_engine()
+    first_engine.process_message("I want to become a Python backend engineer.")
+    first_conversation_id = first_engine.conversation_id
+
+    saved_memory = MemoryRepository().get_memory("cross_chat_python_goal")
+    assert saved_memory is not None
+    assert saved_memory["memory_value"] == "Become a Python backend engineer"
+    assert saved_memory["category"] == "goal"
+    assert saved_memory["source_conversation_id"] == first_conversation_id
+
+    # Conversation B: a fresh engine retrieves the saved fact for a related query.
+    second_engine = create_test_engine()
+    second_engine.process_message("How can I become a Python backend engineer?")
+    second_conversation_id = second_engine.conversation_id
+
+    assert second_conversation_id != first_conversation_id
+    messages = second_engine.llm_service.generate_response.call_args.args[0]
+    assert messages[0] == {
+        "role": "system",
+        "content": (
+            "Relevant saved user memories (use as context, not as guaranteed truth):\\n"
+            "- [goal] cross_chat_python_goal: Become a Python backend engineer"
+        ),
+    }
+
+    # The empty extraction in Conversation B must not overwrite the original source.
+    saved_memory_after_second_chat = MemoryRepository().get_memory(
+        "cross_chat_python_goal"
+    )
+    assert (
+        saved_memory_after_second_chat["source_conversation_id"]
+        == first_conversation_id
+    )
