@@ -147,6 +147,17 @@ For longer conversations, the application can summarize completed exchanges and 
 
 This is an educational and portfolio project demonstrating LLM integration, basic NLP, persistent chat history, summarization, error handling, and automated testing. It is not presented as a production-hardened service. Before production deployment, add appropriate authentication, rate limiting, privacy controls, observability, deployment configuration, and stronger operational safeguards.
 
+
+## Application Screenshots
+
+### Chat Interface and Conversation History
+
+![AI Chatbot Interface](assets/home.png)
+
+### AI-Generated Responses
+
+![AI Chatbot Response](assets/response.png)
+
 ## Author
 
 **Aamir Khan**
