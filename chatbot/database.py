@@ -65,6 +65,31 @@ def create_tables():
             )
         """)
 
+        # Persistent user memories are independent of chat history.
+        # If the source conversation is deleted, retain the memory and
+        # clear only its optional source reference.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS user_memories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                memory_key TEXT NOT NULL UNIQUE,
+                memory_value TEXT NOT NULL,
+                category TEXT NOT NULL,
+                source_conversation_id INTEGER,
+                confidence REAL NOT NULL DEFAULT 1.0
+                    CHECK (confidence >= 0.0 AND confidence <= 1.0),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (source_conversation_id)
+                    REFERENCES conversations(id)
+                    ON DELETE SET NULL
+            )
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_user_memories_category
+            ON user_memories(category)
+        """)
+
         connection.commit()
 
     finally:
