@@ -2,6 +2,68 @@ from chatbot.database import get_connection
 
 
 class ConversationRepository:
+    @staticmethod
+    def _make_title(content: str, max_length: int = 48) -> str:
+        """Create a readable title from the first user message."""
+        title = " ".join(content.split())
+        if len(title) > max_length:
+            title = title[:max_length - 1].rstrip() + "…"
+        return title or "New chat"
+
+    def rename_conversation(self, conversation_id: int, title: str) -> None:
+        title = " ".join(title.split()).strip()
+        if not title:
+            raise ValueError("Conversation title cannot be empty")
+        if len(title) > 80:
+            raise ValueError("Conversation title cannot exceed 80 characters")
+        connection = get_connection()
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                "UPDATE conversations SET title = ? WHERE id = ?",
+                (title, conversation_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Conversation not found")
+            connection.commit()
+        finally:
+            connection.close()
+
+    def delete_conversation(self, conversation_id: int) -> None:
+        connection = get_connection()
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                "DELETE FROM messages WHERE conversation_id = ?",
+                (conversation_id,),
+            )
+            cursor.execute(
+                "DELETE FROM conversations WHERE id = ?",
+                (conversation_id,),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("Conversation not found")
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def get_conversation(self, conversation_id: int) -> dict:
+        connection = get_connection()
+        try:
+            cursor = connection.cursor()
+            cursor.execute("""
+                SELECT id, title, created_at FROM conversations WHERE id = ?
+            """, (conversation_id,))
+            row = cursor.fetchone()
+            if row is None:
+                raise ValueError("Conversation not found")
+            return {"id": row[0], "title": row[1], "created_at": row[2]}
+        finally:
+            connection.close()
+
     def create_conversation(self)->int:
         connection = get_connection()
         try:
@@ -20,6 +82,23 @@ class ConversationRepository:
                 INSERT INTO messages(conversation_id, role, content)
                 VALUES(?,?,?)
             """, (conversation_id, role, content))
+
+            if role == "user":
+                cursor.execute("""
+                    UPDATE conversations
+                    SET title = CASE
+                        WHEN title = '' THEN ?
+                        ELSE title
+                    END
+                    WHERE id = ?
+                      AND NOT EXISTS (
+                          SELECT 1 FROM messages
+                          WHERE conversation_id = ? AND role = 'user'
+                            AND id < ?
+                      )
+                """, (self._make_title(content), conversation_id,
+                      conversation_id, cursor.lastrowid))
+
             connection.commit()
         finally:
             connection.close()
@@ -44,11 +123,11 @@ class ConversationRepository:
         try:
             cursor = connection.cursor()
             cursor.execute("""
-                SELECT id, created_at FROM conversations
+                SELECT id, title, created_at FROM conversations
                 ORDER BY id DESC
             """)
             return [
-                {"id": row[0], "created_at": row[1]}
+                {"id": row[0], "title": row[1], "created_at": row[2]}
                 for row in cursor.fetchall()
             ]
         finally:
@@ -91,7 +170,7 @@ class ConversationRepository:
 
             cursor.execute(
                 f"""
-                SELECT c.id, c.created_at
+                SELECT c.id, c.title, c.created_at
                 FROM conversations c
                 {where_clause}
                 ORDER BY c.id DESC
@@ -101,7 +180,7 @@ class ConversationRepository:
             )
             rows = cursor.fetchall()
             conversations = [
-                {"id": row[0], "created_at": row[1]}
+                {"id": row[0], "title": row[1], "created_at": row[2]}
                 for row in rows
             ]
             return conversations, total
