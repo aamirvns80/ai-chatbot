@@ -1,4 +1,7 @@
+import base64
+
 import streamlit as st
+import streamlit.components.v1 as components
 
 from chatbot.conversation_repository import ConversationRepository
 from chatbot.engine import ChatEngine
@@ -195,10 +198,29 @@ st.markdown(
 
     [data-testid="stChatMessage"] {
         border: 1px solid var(--line);
-        border-radius: 18px;
-        background: rgba(18, 28, 47, .72);
-        padding: 1rem 1.1rem;
-        margin-bottom: .8rem;
+        border-radius: 16px;
+        background: rgba(18, 28, 47, .66);
+        padding: .8rem 1rem;
+        margin: .45rem 0 .8rem;
+    }
+
+    [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] {
+        line-height: 1.65;
+    }
+
+    .chat-heading {
+        font-family: 'Space Grotesk', sans-serif;
+        color: #f3f6ff;
+        font-size: 1.45rem;
+        font-weight: 700;
+        letter-spacing: -.035em;
+        margin: .25rem 0 .15rem;
+    }
+
+    .chat-subheading {
+        color: #98a6bf;
+        font-size: .85rem;
+        margin-bottom: 1.1rem;
     }
 
     [data-testid="stChatInput"] {
@@ -430,29 +452,48 @@ if st.session_state.messages is None:
 
 
 # --------------------------------------------------
-# Main header
+# Main workspace header
 # --------------------------------------------------
 
-st.markdown(
-    """
-    <div class="topbar">
+header_col, action_col = st.columns([5, 1.35], vertical_alignment="center")
+
+with header_col:
+    st.markdown(
+        """
         <div class="brand-lockup">
             <span class="brand-mark">✦</span>
             <span>Nova AI <span style="color:#8b9cff">/</span> Assistant</span>
         </div>
-        <span class="online-pill">● AI service workspace</span>
-    </div>
-    <div class="brand-kicker">A smarter way to think</div>
-    <h1 class="hero-title">What can I help you<br>explore today?</h1>
-    <p class="hero-copy">
-        Ask questions, work through ideas, or explore something new.
-        Your conversations are saved so you can pick up where you left off.
-    </p>
-    """,
-    unsafe_allow_html=True,
-)
+        """,
+        unsafe_allow_html=True,
+    )
 
-st.caption(f"Conversation #{st.session_state.conversation_id}")
+with action_col:
+    if st.button("＋ New chat", key="main_new_chat", use_container_width=True):
+        st.session_state.conversation_id = None
+        st.session_state.chat_engine = None
+        st.session_state.messages = None
+        st.session_state.chat_error = None
+        st.rerun()
+
+if st.session_state.messages:
+    st.markdown(
+        f'<div class="chat-heading">Conversation #{st.session_state.conversation_id}</div>'
+        '<div class="chat-subheading">Your saved conversation</div>',
+        unsafe_allow_html=True,
+    )
+else:
+    st.markdown(
+        """
+        <div class="brand-kicker">A smarter way to think</div>
+        <h1 class="hero-title">What can I help you<br>explore today?</h1>
+        <p class="hero-copy">
+            Ask questions, work through ideas, or explore something new.
+            Your conversations are saved so you can pick up where you left off.
+        </p>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # --------------------------------------------------
@@ -496,10 +537,67 @@ if not st.session_state.messages:
             unsafe_allow_html=True,
         )
 else:
-    for message in st.session_state.messages:
+    for message_index, message in enumerate(st.session_state.messages):
         avatar = "👤" if message["role"] == "user" else "🤖"
         with st.chat_message(message["role"], avatar=avatar):
             st.markdown(message["content"])
+
+            if message["role"] == "assistant":
+                encoded_content = base64.b64encode(
+                    message["content"].encode("utf-8")
+                ).decode("ascii")
+                component_html = f"""
+                    <div style="display:flex;justify-content:flex-end;
+                                font-family:Arial,sans-serif;">
+                      <button id="copy-{message_index}" style="
+                        border:1px solid #34415b;border-radius:8px;
+                        background:#172236;color:#cbd5e1;padding:5px 11px;
+                        cursor:pointer;font-size:12px;">
+                        Copy response
+                      </button>
+                      <span id="status-{message_index}" style="
+                        color:#62d6c5;font-size:12px;margin:7px 0 0 8px;"></span>
+                    </div>
+                    <script>
+                      const encoded = "{encoded_content}";
+                      const decoded = Uint8Array.from(
+                        atob(encoded), char => char.charCodeAt(0)
+                      );
+                      const responseText = new TextDecoder().decode(decoded);
+                      document.getElementById("copy-{message_index}")
+                        .addEventListener("click", async () => {{
+                          const status = document.getElementById("status-{message_index}");
+                          try {{
+                            await navigator.clipboard.writeText(responseText);
+                            status.textContent = "Copied";
+                          }} catch (error) {{
+                            const field = document.createElement("textarea");
+                            field.value = responseText;
+                            document.body.appendChild(field);
+                            field.select();
+                            document.execCommand("copy");
+                            field.remove();
+                            status.textContent = "Copied";
+                          }}
+                        }});
+                    </script>
+                """
+                components.html(component_html, height=38)
+
+    # Scroll the chat viewport to the latest rendered message.
+    components.html(
+        """
+        <script>
+          const app = window.parent.document.querySelector(
+            '[data-testid="stAppViewContainer"]'
+          );
+          if (app) {
+            app.scrollTo({ top: app.scrollHeight, behavior: "smooth" });
+          }
+        </script>
+        """,
+        height=0,
+    )
 
 
 # --------------------------------------------------
